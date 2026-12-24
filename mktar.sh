@@ -14,7 +14,7 @@ fi
 LATEST_STABLE="15.0"
 BUILD_NAME=${BUILD_NAME:-"slackware"}
 RELEASENAME=${RELEASENAME:-"slackware${ARCH}"}
-RELEASE=${RELEASE:-"${RELEASENAME}-${VERSION}"}
+RELEASE=${RELEASE:-"${RELEASENAME}-${VERSION:-$LATEST_STABLE}"}
 
 # Check if 'current' is a substring of RELEASE and set VERSION accordingly
 if [[ "$RELEASE" == *"current"* ]]; then
@@ -87,7 +87,6 @@ base_pkgs="a/aaa_base \
 	a/libcgroup \
 	a/patch \
 	a/sysfsutils \
-	a/time \
 	a/tree \
 	a/utempter \
 	a/which \
@@ -108,7 +107,7 @@ base_pkgs="a/aaa_base \
 function fetch() {
 	mkdir -p "$(dirname "${CACHEFS}/${1}")"
 	echo "Fetching ${MIRROR}/${RELEASE}/${1}" >&2
-	curl -fsS --retry 3 -o "${CACHEFS}/${1}.part" "${MIRROR}/${RELEASE}/${1}" || return 1
+	curl -fsS --retry 3 --retry-all-errors -o "${CACHEFS}/${1}.part" "${MIRROR}/${RELEASE}/${1}" || return 1
 	mv "${CACHEFS}/${1}.part" "${CACHEFS}/${1}"
 }
 
@@ -164,7 +163,7 @@ cd $ROOTFS
 # extract the initrd to the current rootfs
 ## ./slackware64-14.2/isolinux/initrd.img:    gzip compressed data, last modified: Fri Jun 24 21:14:48 2016, max compression, from Unix, original size 68600832
 ## ./slackware64-current/isolinux/initrd.img: XZ compressed data
-if $(file ${CACHEFS}/isolinux/initrd.img | grep -wq XZ) ; then
+if file ${CACHEFS}/isolinux/initrd.img | grep -wq XZ ; then
 	xzcat "${CACHEFS}/isolinux/initrd.img" | cpio -idvm --null --no-absolute-filenames
 else
 	zcat "${CACHEFS}/isolinux/initrd.img" | cpio -idvm --null --no-absolute-filenames
@@ -198,10 +197,8 @@ elif [ -f ./usr/lib/setup/installpkg ] &&  grep -qw terse ./usr/lib/setup/instal
 fi
 
 # an update in upgradepkg during the 14.2 -> 15.0 cycle changed/broke this
-root_env=""
 root_flag="--root /mnt"
 if [ "$VERSION" = "current" ] || [ "${VERSION}" = "15.0" ]; then
-	root_env='ROOT=/mnt'
 	root_flag=''
 fi
 
