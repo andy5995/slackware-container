@@ -13,29 +13,32 @@ at
 [fork-point](https://github.com/andy5995/slackware-container/tree/fork-point).
 
 The image is pushed to [Docker Hub at
-andy5995/slackware](https://hub.docker.com/repository/docker/andy5995/slackware/general).
+andy5995/slackware](https://hub.docker.com/r/andy5995/slackware).
 
 This is a [template
 repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template).
 If you create a repo from this template and want to push directly to your
-Docker Hub account, you'll need to follow the [instructions for creating an
-access token](https://docs.docker.com/docker-hub/access-tokens/) and update
-`.github/workflows/docker.yml`
+Docker Hub account, follow the [instructions for creating an access
+token](https://docs.docker.com/security/access-tokens/personal-access-tokens/).
+Then add these repository secrets, which `.github/workflows/docker.yml` uses:
+
+* `DOCKER_HUB_USERNAME`
+* `DOCKER_HUB_ACCESS_TOKEN`
 
 ## Pull
 
 To pull the image without building:
 
     docker pull andy5995/slackware:15.0
+    docker pull andy5995/slackware:current
 
 To run the image, see the various options in the [Docker
 documentation](https://docs.docker.com/engine/reference/commandline/run/).
 
 ## Podman
 
-See the [podman
-instructions](https://docs.podman.io/en/latest/Reference.html) if you use
-[podman](https://docs.podman.io/en/latest/Reference.html) instead of docker.-
+If you use Podman instead of Docker, see the [Podman
+documentation](https://docs.podman.io/en/latest/Reference.html).
 
 ## Build
 
@@ -44,7 +47,11 @@ create an ultra-minimal slackware filesystem. It includes `pkgtools` and
 `slackpkg`, but no compiler or other build tools.
 
 Note: sudo is required because the script uses
-[chroot](https://en.wikipedia.org/wiki/Chroot) and downloads files into /tmp.
+[chroot](https://en.wikipedia.org/wiki/Chroot) and mounts filesystems.
+Downloaded files are stored in /tmp.
+
+The script needs `curl`, `cpio`, `file`, `gpg` and `xz`. It uses `gpg` to check
+that the downloads match Slackware's signed checksums.
 
 To build the latest stable version (15.0):
 
@@ -57,7 +64,7 @@ For 'current':
 A tar file will be created which contains the Slackware filesystem. To create
 the docker image, use:
 
-     docker build --build-arg RELEASE=<release> -t <name:tag> .
+    docker build --build-arg RELEASE=<release> -t <name:tag> .
 
 ## Related Projects
 
