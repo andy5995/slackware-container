@@ -45,10 +45,8 @@ ROOTFS=${ROOTFS:-"/tmp/rootfs-${RELEASE}"}
 CWD=$(pwd)
 
 base_pkgs="a/aaa_base \
-	a/aaa_elflibs \
 	a/aaa_libraries \
 	a/coreutils \
-	a/glibc-solibs \
 	a/aaa_glibc-solibs \
 	a/aaa_terminfo \
 	a/pam \
@@ -93,7 +91,7 @@ base_pkgs="a/aaa_base \
 	a/util-linux \
 	a/elogind \
 	l/libseccomp \
-	l/libmnl \
+	n/libmnl \
 	l/mpfr \
 	l/libunistring \
 	ap/diffutils \
@@ -183,8 +181,8 @@ do
 		if [ ${#path} -eq 0 ] ; then
 			path=$(grep "^$(basename "${pkg}")/$(basename "${pkg}")-" ${CACHEFS}/paths-extra | cut -d : -f 1)
 			if [ ${#path} -eq 0 ] ; then
-				echo "$pkg not found"
-				continue
+				echo "$pkg not found" >&2
+				exit 1
 			else
 				l_pkg=$(cacheit extra/$path)
 			fi
