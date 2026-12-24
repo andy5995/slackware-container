@@ -21,7 +21,7 @@ _fetch_file_list() {
     local directory="${3}"
     local ret
 
-    curl -sSL "${mirror}/${release}/${directory}/FILE_LIST"
+    curl -fsSL --retry 3 "${mirror}/${release}/${directory}/FILE_LIST"
     ret=$?
     if [ $ret -ne 0 ] ; then
         return $ret
@@ -44,7 +44,7 @@ _fetch_tagfile() {
     local section="${3}"
     local ret
 
-    curl -sSL "${mirror}/${release}/$(_release_base "${release}")/${section}/tagfile"
+    curl -fsSL --retry 3 "${mirror}/${release}/$(_release_base "${release}")/${section}/tagfile"
     ret=$?
     if [ $ret -ne 0 ] ; then
         return $ret
@@ -57,7 +57,7 @@ main() {
     local tmp_file_list
     local ret
 
-    mirror="${MIRROR:-http://slackware.osuosl.org}"
+    mirror="${MIRROR:-https://slackware.osuosl.org}"
     release="${RELEASE:-slackware64-15.0}"
 
     while getopts ":hm:r:tpe" opts ; do

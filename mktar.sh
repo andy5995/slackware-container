@@ -23,10 +23,22 @@ else
     VERSION=${VERSION:-$LATEST_STABLE}
 fi
 
-if [ $(command -v shuf) ]; then
-	n=$(shuf -i 0-5 -n 1)
+# Unless MIRROR is set, use the first of these that has the release.
+MIRRORS="https://mirrors.kernel.org/slackware \
+	https://slackware.osuosl.org"
+if [ -z "$MIRROR" ]; then
+	for m in $MIRRORS ; do
+		if curl -fsSIL --connect-timeout 10 --max-time 30 -o /dev/null "${m}/${RELEASE}/isolinux/initrd.img" ; then
+			MIRROR=$m
+			break
+		fi
+		echo "Mirror not usable: ${m}" >&2
+	done
+	if [ -z "$MIRROR" ]; then
+		echo "No usable mirror for ${RELEASE}" >&2
+		exit 1
+	fi
 fi
-MIRROR=${MIRROR:-"http://mirrors.us.kernel.org/slackware"}
 
 CACHEFS=${CACHEFS:-"/tmp/${BUILD_NAME}/${RELEASE}"}
 ROOTFS=${ROOTFS:-"/tmp/rootfs-${RELEASE}"}
@@ -97,7 +109,9 @@ function cacheit() {
 	if [ ! -f "${CACHEFS}/${file}"  ] ; then
 		mkdir -p $(dirname ${CACHEFS}/${file})
 		echo "Fetching ${MIRROR}/${RELEASE}/${file}" >&2
-		curl -s -o "${CACHEFS}/${file}" "${MIRROR}/${RELEASE}/${file}"
+		# set -e is not inherited by $(cacheit ...), so return explicitly
+		curl -fsS --retry 3 -o "${CACHEFS}/${file}.part" "${MIRROR}/${RELEASE}/${file}" || return 1
+		mv "${CACHEFS}/${file}.part" "${CACHEFS}/${file}"
 	fi
 	echo "/cdrom/${file}"
 }
@@ -153,7 +167,7 @@ fi
 
 relbase=$(echo ${RELEASE} | cut -d- -f1)
 if [ ! -f ${CACHEFS}/paths ] ; then
-	bash ${CWD}/get_paths.sh -r ${RELEASE} > ${CACHEFS}/paths
+	bash ${CWD}/get_paths.sh -r ${RELEASE} -m ${MIRROR} > ${CACHEFS}/paths
 fi
 if [ ! -f ${CACHEFS}/paths-patches ] ; then
 	bash ${CWD}/get_paths.sh -r ${RELEASE} -m ${MIRROR} -p > ${CACHEFS}/paths-patches
@@ -218,7 +232,8 @@ set -x
 echo "export TERM=linux" >> etc/profile.d/term.sh
 chmod +x etc/profile.d/term.sh
 echo ". /etc/profile" > .bashrc
-echo "${MIRROR}/${RELEASE}/" >> etc/slackpkg/mirrors
+# the image has no ca-certificates, so slackpkg needs http
+echo "${MIRROR/#https:/http:}/${RELEASE}/" >> etc/slackpkg/mirrors
 sed -i 's/DIALOG=on/DIALOG=off/' etc/slackpkg/slackpkg.conf
 sed -i 's/POSTINST=on/POSTINST=off/' etc/slackpkg/slackpkg.conf
 sed -i 's/SPINNING=on/SPINNING=off/' etc/slackpkg/slackpkg.conf

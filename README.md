@@ -40,7 +40,8 @@ instructions](https://docs.podman.io/en/latest/Reference.html) if you use
 ## Build
 
 Currently, using the installer bootstrap, the included `mktar.sh` script can
-create an ultra-minimal slackware filesystem. (does not even include pkgtools)
+create an ultra-minimal slackware filesystem. It includes `pkgtools` and
+`slackpkg`, but no compiler or other build tools.
 
 Note: sudo is required because the script uses
 [chroot](https://en.wikipedia.org/wiki/Chroot) and downloads files into /tmp.
