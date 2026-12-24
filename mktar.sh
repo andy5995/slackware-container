@@ -134,6 +134,13 @@ function checksum_ok() {
 	[ -n "$want" ] && [ "$want" = "$(md5sum < "${CACHEFS}/${1}" | cut -d ' ' -f 1)" ]
 }
 
+# List the packages under a directory of the release, relative to it. This uses
+# the signed CHECKSUMS.md5 because the mirror's FILE_LIST files are not signed.
+function signed_paths() {
+	awk -v d="./${1}/" 'index($2, d) == 1 && $2 ~ /\.t.z$/ { print substr($2, length(d) + 1) }' \
+		"${CACHEFS}/CHECKSUMS.md5"
+}
+
 # set -e is not inherited by $(cacheit ...), so failures return explicitly
 function cacheit() {
 	file=$1
@@ -199,15 +206,9 @@ if [ "$VERSION" = "current" ] || [ "${VERSION}" = "15.0" ]; then
 fi
 
 relbase=$(echo ${RELEASE} | cut -d- -f1)
-if [ ! -f ${CACHEFS}/paths ] ; then
-	bash ${CWD}/get_paths.sh -r ${RELEASE} -m ${MIRROR} > ${CACHEFS}/paths
-fi
-if [ ! -f ${CACHEFS}/paths-patches ] ; then
-	bash ${CWD}/get_paths.sh -r ${RELEASE} -m ${MIRROR} -p > ${CACHEFS}/paths-patches
-fi
-if [ ! -f ${CACHEFS}/paths-extra ] ; then
-	bash ${CWD}/get_paths.sh -r ${RELEASE} -m ${MIRROR} -e > ${CACHEFS}/paths-extra
-fi
+signed_paths "$relbase" > ${CACHEFS}/paths
+signed_paths patches > ${CACHEFS}/paths-patches
+signed_paths extra > ${CACHEFS}/paths-extra
 for pkg in ${base_pkgs}
 do
 	path=$(grep "^packages/$(basename "${pkg}")-" ${CACHEFS}/paths-patches | cut -d : -f 1)
