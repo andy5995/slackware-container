@@ -40,6 +40,9 @@ if [ -z "$MIRROR" ]; then
 	fi
 fi
 
+# Slackware Linux Project <security@slackware.com>
+SIGNING_KEY=${SIGNING_KEY:-"EC5649DA401E22ABFA6736EF6A4463C040102233"}
+
 CACHEFS=${CACHEFS:-"/tmp/${BUILD_NAME}/${RELEASE}"}
 ROOTFS=${ROOTFS:-"/tmp/rootfs-${RELEASE}"}
 CWD=$(pwd)
@@ -102,19 +105,51 @@ base_pkgs="a/aaa_base \
 	n/openssl \
 	ap/nano"
 
+function fetch() {
+	mkdir -p "$(dirname "${CACHEFS}/${1}")"
+	echo "Fetching ${MIRROR}/${RELEASE}/${1}" >&2
+	curl -fsS --retry 3 -o "${CACHEFS}/${1}.part" "${MIRROR}/${RELEASE}/${1}" || return 1
+	mv "${CACHEFS}/${1}.part" "${CACHEFS}/${1}"
+}
+
+# Fetch CHECKSUMS.md5 and check that it was signed by SIGNING_KEY
+function fetch_checksums() {
+	local gpghome status
+	fetch GPG-KEY && fetch CHECKSUMS.md5 && fetch CHECKSUMS.md5.asc || return 1
+	gpghome=$(mktemp -d)
+	gpg --homedir "$gpghome" --batch --quiet --import "${CACHEFS}/GPG-KEY" || true
+	status=$(gpg --homedir "$gpghome" --batch --status-fd 1 --verify \
+		"${CACHEFS}/CHECKSUMS.md5.asc" "${CACHEFS}/CHECKSUMS.md5" 2>/dev/null) || true
+	rm -rf "$gpghome"
+	# the last field of VALIDSIG is the primary key's fingerprint
+	if ! grep -q "^\[GNUPG:\] VALIDSIG .* ${SIGNING_KEY}\$" <<< "$status" ; then
+		echo "CHECKSUMS.md5 is not signed by ${SIGNING_KEY}" >&2
+		return 1
+	fi
+}
+
+function checksum_ok() {
+	local want
+	want=$(awk -v f="./${1}" '$2 == f { print $1 }' "${CACHEFS}/CHECKSUMS.md5")
+	[ -n "$want" ] && [ "$want" = "$(md5sum < "${CACHEFS}/${1}" | cut -d ' ' -f 1)" ]
+}
+
+# set -e is not inherited by $(cacheit ...), so failures return explicitly
 function cacheit() {
 	file=$1
-	if [ ! -f "${CACHEFS}/${file}"  ] ; then
-		mkdir -p $(dirname ${CACHEFS}/${file})
-		echo "Fetching ${MIRROR}/${RELEASE}/${file}" >&2
-		# set -e is not inherited by $(cacheit ...), so return explicitly
-		curl -fsS --retry 3 -o "${CACHEFS}/${file}.part" "${MIRROR}/${RELEASE}/${file}" || return 1
-		mv "${CACHEFS}/${file}.part" "${CACHEFS}/${file}"
+	if [ ! -f "${CACHEFS}/${file}" ] || ! checksum_ok "$file" ; then
+		fetch "$file" || return 1
+		if ! checksum_ok "$file" ; then
+			echo "Checksum mismatch: ${file}" >&2
+			return 1
+		fi
 	fi
 	echo "/cdrom/${file}"
 }
 
 mkdir -p $ROOTFS $CACHEFS
+
+fetch_checksums
 
 cacheit "isolinux/initrd.img"
 
